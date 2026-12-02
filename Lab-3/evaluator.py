@@ -1,18 +1,132 @@
 import sys
 from typing import Any, Dict, List, Optional
+from unicodedata import name
 from lexer import Lexer, LexerError
 from parser import ASTNode, ParseError, Parser
 
 if hasattr(sys.stdout, "reconfigure"):
   sys.stdout.reconfigure(encoding="utf-8")
 
-class ShiRuntime(Exception):
+class ShiRuntimeError(Exception):
   def __init__(self, message: str, line: int = 0):
     loc = f" at line {line}" if line else ""
     super().__init__(f"Runtime error{loc}: {message}")
     self.line = line
 
-class Enviroment:
+class Environment:
   """Scoped symbol table with a parent link fir Lab 4 function call frames."""
 
-  def __init__
+  def __init__(self, parent: Optional["Environment"] = None):
+    self.vaules: Dict[str, Any] = {}
+    self.parent: Optional["Environment"] = parent
+
+  def define(self, name: str, value: Any) -> None:
+    self.vaules[name] = value
+
+  def assign(self, name: str, value: Any, line: int = 0) -> None:
+    if name in self.vaules:
+      self.vaules[name] = value
+      return
+    if self.parent is not None:
+      self.parent.assign(name, value, line)
+      return
+    raise ShiRuntimeError(f"Undefined variable '{name}'", line)
+
+  def get(self, name: str, line: int = 0) -> Any:
+    if name in self.vaules:
+      return self.vaules[name]
+    if self.parent is not None:
+      return self.parent.get(name, line)
+    raise ShiRuntimeError(f"Undefined variable '{name}'", line)
+
+  def format_value(val: Any) -> str:
+    if isinstance(val, bool):
+      return "true" if val else "false"
+    if isinstance(val, list):
+      return "[" + ", ".join(Environment.format_value(item) for item in val) + "]"
+    return str(val)
+
+  def is_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+  class Evaluator:
+    def __init__(self, env: Optional["Environment"] = None):
+      self.env = env if env is not None else Environment()
+
+    def evaluate(self, node: ASTNode) -> Any:
+      method_name = f"eval_{node.kind}"
+      method = getattr(self, method_name, None)
+      if method is None:
+        raise ShiRuntimeError(f"unsupported AST node kind: {node.kind}", node.line)
+      return method(node)
+
+    # -- Program and Statement Nodes --
+
+    def _eval_Program(self, node: ASTNode) -> None:
+      for stmt in node.children:
+        self.evaluate(stmt)
+
+    def _eval_Let(self, node: ASTNode) -> None:
+      value = self.evaluate(node.children[0])
+      assert node.value is not None
+      self.env.define(node.value, value)
+
+    def _eval_Assign(self, node: ASTNode) -> None:
+      value = self.evaluate(node.children[0])
+      assert node.value is not None
+      self.env.assign(node.value, value, node.line)
+
+    def _eval_Print(self, node: ASTNode) -> None:
+      value = self.evaluate(node.children[0])
+      print(Environment.format_value(value))
+
+    def _eval_ExprStmt(self, node: ASTNode) -> Any:
+      return self.evaluate(node.children[0])
+
+    def _eval_Block(self, node: ASTNode) -> None:
+      for stmt in node.children:
+        self.evaluate(stmt)
+
+    def _eval_FunDecl(self, node: ASTNode) -> None:
+      assert node.value is not None
+      self.env.define(node.value, node)
+      # Store the function declaration node itself in the environment for later invocation
+
+    # -- Deferred Constructs --
+
+    def _eval_If(self, node: ASTNode) -> None:
+      raise ShiRuntimeError("'if' is not evaluated in this lab", node.line)
+
+    def _eval_Call(self, node: ASTNode) -> None:
+          raise ShiRuntimeError("'function call' is not evaluated in this lab", node.line)
+
+    def _eval_While(self, node: ASTNode) -> None:
+          raise ShiRuntimeError("'while' is not evaluated in this lab", node.line)
+
+    def _eval_Return(self, node: ASTNode) -> None:
+          raise ShiRuntimeError("'return' is not evaluated in this lab", node.line)
+
+    # -- Expression Nodes --
+
+    def _eval_Int(self, node: ASTNode) -> int:
+      assert node.value is not None
+      return int(node.value)
+
+    def _eval_Float(self, node: ASTNode) -> float:
+      assert node.value is not None
+      return float(node.value)
+
+    def _eval_String(self, node: ASTNode) -> str:
+      assert node.value is not None
+      raw = node.value[1:-1]
+      out: List[str] = []
+      i = 0
+      escape_map = {"n": "\n", "r": "\r", "t": "\t", "/": "/", '"': '"', "\\": "\\"} 
+      while i < len(raw):
+        if raw[i] == "\\" and i + 1 < len(raw):
+            out.append(escape_map.get(raw[i + 1], raw[i + 1]))
+            i += 2
+        else:
+            out.append(raw[i])
+            i += 1
+      return "".join(out)
