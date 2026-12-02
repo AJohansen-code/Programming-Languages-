@@ -25,12 +25,14 @@ class ASTNode:
       def __init__(
             self,
             kind: str,
-            vaule: Optional[str] = None,
+            value: Optional[str] = None,
             children: Optional[List["ASTNode"]] = None,
+            line: int = 0,
       ):
             self.kind = kind
-            self.vaule = vaule
+            self.value = value
             self.children = children if children is not None else []
+            self.line = line
 
       def format_tree(self) -> str:
             lines: List[str] = []
@@ -40,7 +42,7 @@ class ASTNode:
       def _build_lines(
             self, lines: List[str], prefix: str, is_last: bool, is_root: bool
       ) -> None:
-            label = f"{self.kind} {self.vaule}" if self.vaule is not None else self.kind
+            label = f"{self.kind} {self.value}" if self.value is not None else self.kind
             if is_root:
                   lines.append(label)
                   child_prefix = ""
@@ -100,14 +102,14 @@ class Parser:
             self._consume(TokenType.ASSIGN, "'=' after variable name")
             initializer = self._expression()
             self._consume(TokenType.SEMICOLON, "';' after variable declaration")
-            return ASTNode("Let", vaule=name_tok.lexeme, children=[initializer])
+            return ASTNode("Let", value=name_tok.lexeme, children=[initializer])
 
       def _assign_stmt(self) -> ASTNode:
             name_tok = self._advance()
             self._consume(TokenType.ASSIGN, "'=' in assignment")
             expr = self._expression()
             self._consume(TokenType.SEMICOLON, "';' after assignment")
-            return ASTNode("Assign", vaule=name_tok.lexeme, children=[expr])
+            return ASTNode("Assign", value=name_tok.lexeme, children=[expr])
 
       def _print_stmt(self) -> ASTNode:
             expr = self._expression()
@@ -159,18 +161,18 @@ class Parser:
             params: List[ASTNode] = []
             if not self._check(TokenType.RPAREN):
                   param_tok = self._consume(TokenType.IDENTIFIER, "parameter name")
-                  params.append(ASTNode("Param", vaule=param_tok.lexeme))
+                  params.append(ASTNode("Param", value=param_tok.lexeme))
                   while self._match(TokenType.COMMA):
                         param_tok = self._consume(
                               TokenType.IDENTIFIER, "parameter name after ','"
                         )
-                        params.append(ASTNode("Param", vaule=param_tok.lexeme))
+                        params.append(ASTNode("Param", value=param_tok.lexeme))
 
             self._consume(TokenType.RPAREN, "')' after parameters")
             body = self._block()
             return ASTNode(
                   "FunDecl",
-                  vaule=name_tok.lexeme,
+                  value=name_tok.lexeme,
                   children=[ASTNode("Params", children=params), body],
             )
 
@@ -184,7 +186,7 @@ class Parser:
             while self._match(TokenType.OR):
                   op = self._previous().lexeme
                   right = self._logic_and()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _logic_and(self) -> ASTNode:
@@ -192,7 +194,7 @@ class Parser:
             while self._match(TokenType.AND):
                   op = self._previous().lexeme
                   right = self._equality()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _equality(self) -> ASTNode:
@@ -200,7 +202,7 @@ class Parser:
             while self._match(TokenType.EQ, TokenType.NEQ):
                   op = self._previous().lexeme
                   right = self._comparison()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _comparison(self) -> ASTNode:
@@ -208,7 +210,7 @@ class Parser:
             while self._match(TokenType.LT, TokenType.LTE, TokenType.GT, TokenType.GTE):
                   op = self._previous().lexeme
                   right = self._term()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _term(self) -> ASTNode:
@@ -216,7 +218,7 @@ class Parser:
             while self._match(TokenType.PLUS, TokenType.MINUS):
                   op = self._previous().lexeme
                   right = self._factor()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _factor(self) -> ASTNode:
@@ -224,7 +226,7 @@ class Parser:
             while self._match(TokenType.STAR, TokenType.SLASH, TokenType.PERCENT):
                   op = self._previous().lexeme
                   right = self._unary()
-                  expr = ASTNode("BinOp", vaule=op, children=[expr, right])
+                  expr = ASTNode("BinOp", value=op, children=[expr, right])
             return expr
 
       def _unary(self) -> ASTNode:
