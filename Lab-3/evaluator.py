@@ -130,3 +130,86 @@ class Environment:
             out.append(raw[i])
             i += 1
       return "".join(out)
+
+    def _eval_Bool(self, node: ASTNode) -> bool:
+      return node.value == "true"
+
+    def _eval_Var(self, node: ASTNode) -> Any:
+      assert node.value is not None
+      return self.env.get(node.value, node.line)
+
+    def _eval_Array(self, node: ASTNode) -> List[Any]:
+      return [self.evaluate(elem) for elem in node.children]
+
+    def _eval_Index(self, node: ASTNode) -> Any:
+      target = self.evaluate(node.children[0])
+      index = self.evaluate(node.children[1])
+      if not isinstance(target, list):
+          raise ShiRuntimeError("indexing requires an array", node.line)
+      if not isinstance(index, int) or isinstance(index, bool):
+          raise ShiRuntimeError("array index must be an integer", node.line)
+      if index < 0 or index >= len(target):
+          raise ShiRuntimeError(f"array index {index} out of bounds", node.line)
+      return target[index]
+
+    def _eval_UnaryOp(self, node: ASTNode) -> Any:
+      operand = self.evaluate(node.children[0])
+      op = node.value
+      if op == "-":
+          if not is_number(operand):
+            raise ShiRuntimeError("unary '-' requires a numeric operand", node.line)
+          return -operand
+        if op == "!":
+          if not isinstance(operand, bool):
+        raise ShiRuntimeError("unary '!' requires a boolean operand", node.line)
+          return not operand
+        raise ShiRuntimeError(f"unkown unary operator '{op}'", node.line)
+
+     def _eval_BinOp(self, node: ASTNode) -> Any:
+       op = node.value
+       if op == "&&":
+         left = self.evaluate(node.children[0])
+         if not isinstance(left, bool):
+            raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
+             if not left:
+               return False
+             right = self.evaluate(node.children[1])  
+             if not isinstance(right, bool):
+               raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
+               return right
+
+        if op == "||":
+          left = self.evaluate(node.children[0])
+            if not isinstance(left, bool):
+               raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
+
+        if left:
+           return True
+        right = self.evaluate(node.children[1])
+         if not isinstance(right, bool):
+               raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
+           return right
+
+      left = self.evaluate(node.children[0])
+      right = self.evaluate(node.children[1])
+
+      if op == "+":
+        if is_number(left) and is_number(right):
+          return left + right
+        if isinstance(left, str) and isinstance(right, str):
+          return left + right
+        raise ShiRuntimeError("operator '+' requiers two numbers or two strings", node.line)
+
+      if op in ("-", "*", "/", "%"):
+        if not (is_number(left) and is_number (right)):
+          raise ShiRuntimeError(f"operator '{op}' requires numeric operands", node.line)
+ 
+
+
+
+            
+
+
+
+
+
