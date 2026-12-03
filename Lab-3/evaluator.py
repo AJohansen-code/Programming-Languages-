@@ -1,6 +1,5 @@
 import sys
 from typing import Any, Dict, List, Optional
-from unicodedata import name
 from lexer import Lexer, LexerError
 from parser import ASTNode, ParseError, Parser
 
@@ -30,14 +29,14 @@ class Environment:
     if self.parent is not None:
       self.parent.assign(name, value, line)
       return
-    raise ShiRuntimeError(f"Undefined variable '{name}'", line)
+    raise ShiRuntimeError(f"undefined variable '{name}'", line)
 
   def get(self, name: str, line: int = 0) -> Any:
     if name in self.vaules:
       return self.vaules[name]
     if self.parent is not None:
       return self.parent.get(name, line)
-    raise ShiRuntimeError(f"Undefined variable '{name}'", line)
+    raise ShiRuntimeError(f"undefined variable '{name}'", line)
 
   def format_value(val: Any) -> str:
     if isinstance(val, bool):
@@ -95,16 +94,16 @@ class Environment:
     # -- Deferred Constructs --
 
     def _eval_If(self, node: ASTNode) -> None:
-      raise ShiRuntimeError("'if' is not evaluated in this lab", node.line)
+      raise ShiRuntimeError("'if' is not evaluated until Lab 4", node.line)
 
     def _eval_Call(self, node: ASTNode) -> None:
-          raise ShiRuntimeError("'function call' is not evaluated in this lab", node.line)
+      raise ShiRuntimeError("'function call' is not evaluated until Lab 4", node.line)
 
     def _eval_While(self, node: ASTNode) -> None:
-          raise ShiRuntimeError("'while' is not evaluated in this lab", node.line)
+      raise ShiRuntimeError("'while' is not evaluated until Lab 4", node.line)
 
     def _eval_Return(self, node: ASTNode) -> None:
-          raise ShiRuntimeError("'return' is not evaluated in this lab", node.line)
+      raise ShiRuntimeError("'return' is not evaluated until Lab 4", node.line)
 
     # -- Expression Nodes --
 
@@ -197,7 +196,7 @@ class Environment:
           return left + right
         if isinstance(left, str) and isinstance(right, str):
           return left + right
-        raise ShiRuntimeError("operator '+' requiers two numbers or two strings", node.line)
+        raise ShiRuntimeError("operator '+' requires two numbers or two strings", node.line)
 
       if op in ("-", "*", "/", "%"):
         if not (Environment.is_number(left) and Environment.is_number(right)):
