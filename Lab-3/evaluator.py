@@ -156,60 +156,123 @@ class Environment:
       operand = self.evaluate(node.children[0])
       op = node.value
       if op == "-":
-          if not is_number(operand):
-            raise ShiRuntimeError("unary '-' requires a numeric operand", node.line)
-          return -operand
-        if op == "!":
-          if not isinstance(operand, bool):
-        raise ShiRuntimeError("unary '!' requires a boolean operand", node.line)
-          return not operand
-        raise ShiRuntimeError(f"unkown unary operator '{op}'", node.line)
+        if not Environment.is_number(operand):
+          raise ShiRuntimeError("unary '-' requires a numeric operand", node.line)
+        return -operand
+      if op == "!":
+        if not isinstance(operand, bool):
+          raise ShiRuntimeError("unary '!' requires a boolean operand", node.line)
+        return not operand
+      raise ShiRuntimeError(f"unknown unary operator '{op}'", node.line)
 
-     def _eval_BinOp(self, node: ASTNode) -> Any:
-       op = node.value
-       if op == "&&":
-         left = self.evaluate(node.children[0])
-         if not isinstance(left, bool):
-            raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
-             if not left:
-               return False
-             right = self.evaluate(node.children[1])  
-             if not isinstance(right, bool):
-               raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
-               return right
-
-        if op == "||":
-          left = self.evaluate(node.children[0])
-            if not isinstance(left, bool):
-               raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
-
-        if left:
-           return True
+    def _eval_BinOp(self, node: ASTNode) -> Any:
+      op = node.value
+      if op == "&&":
+        left = self.evaluate(node.children[0])
+        if not isinstance(left, bool):
+          raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
+        if not left:
+          return False
         right = self.evaluate(node.children[1])
-         if not isinstance(right, bool):
-               raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
-           return right
+        if not isinstance(right, bool):
+          raise ShiRuntimeError("operator '&&' requires boolean operands", node.line)
+        return right
+
+      if op == "||":
+        left = self.evaluate(node.children[0])
+        if not isinstance(left, bool):
+          raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
+        if left:
+          return True
+        right = self.evaluate(node.children[1])
+        if not isinstance(right, bool):
+          raise ShiRuntimeError("operator '||' requires boolean operands", node.line)
+        return right
 
       left = self.evaluate(node.children[0])
       right = self.evaluate(node.children[1])
 
       if op == "+":
-        if is_number(left) and is_number(right):
+        if Environment.is_number(left) and Environment.is_number(right):
           return left + right
         if isinstance(left, str) and isinstance(right, str):
           return left + right
         raise ShiRuntimeError("operator '+' requiers two numbers or two strings", node.line)
 
       if op in ("-", "*", "/", "%"):
-        if not (is_number(left) and is_number (right)):
+        if not (Environment.is_number(left) and Environment.is_number(right)):
           raise ShiRuntimeError(f"operator '{op}' requires numeric operands", node.line)
- 
+        if op == "-":
+          return left - right
+        if op == "*":
+          return left * right
+        if op == "/":
+          if right == 0:
+            raise ShiRuntimeError("division by zero", node.line)
+          return left / right
+        if op == "%":
+          if right == 0:
+            raise ShiRuntimeError("division by zero", node.line)
+          return left % right
+
+      if op in ("<", "<=", ">", ">="):
+        if not (Environment.is_number(left) and Environment.is_number(right)):
+          raise ShiRuntimeError(f"operator '{op}' requires numeric operands", node.line)
+        if op == "<":
+          return left < right
+        if op == "<=":
+          return left <= right
+        if op == ">":
+          return left > right
+        if op == ">=":
+          return left >= right
+
+      if op == "==":
+        if type(left) is not type(right) and not (Environment.is_number(left) and Environment.is_number(right)):
+          return False
+        return left == right
+
+      if op == "!=":
+        if type(left) is not type(right) and not (Environment.is_number(left) and Environment.is_number(right)):
+          return True
+        return left != right
+
+      raise ShiRuntimeError(f"unknown binary operator '{op}'", node.line)
 
 
+class Evaluator(Environment.Evaluator):
+  def evaluate(self, node: ASTNode) -> Any:
+    method_name = f"_eval_{node.kind}"
+    method = getattr(self, method_name, None)
+    if method is None:
+      raise ShiRuntimeError(f"unsupported AST node kind: {node.kind}", node.line)
+    return method(node)
 
-            
 
+if __name__ == "__main__":
+  if len(sys.argv) < 2:
+    print("Usage: python evaluator.py <source_file> [--ast | --tokens]", file=sys.stderr)
+    sys.exit(1)
 
+  filepath = sys.argv[1]
+  flags = set(sys.argv[2:])
 
+  with open(filepath, "r", encoding="utf-8") as f:
+    source_code = f.read()
 
+  try:
+    tokens = Lexer(source_code).tokenize()
+    if "--tokens" in flags:
+      for tok in tokens:
+        print(tok)
+      sys.exit(0)
 
+    tree = Parser(tokens).parse()
+    if "--ast" in flags:
+      print(tree.format_tree())
+      sys.exit(0)
+
+    Evaluator().evaluate(tree)
+  except (LexerError, ParseError, ShiRuntimeError) as err:
+    print(err)
+    sys.exit(1)
