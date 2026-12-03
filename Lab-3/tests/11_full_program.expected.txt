@@ -1,0 +1,5 @@
+14
+12
+true
+Final value:
+6.0

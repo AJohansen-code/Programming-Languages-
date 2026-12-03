@@ -1,0 +1,10 @@
+// Sample ShiCode Lab 3 Program
+let base = 2 + 3 * 4;
+print base;
+let adjusted = base - 1 - 1;
+print adjusted;
+let is_valid = adjusted == 12 && !(base < 10);
+print is_valid;
+let msg = "Final value:";
+print msg;
+print adjusted / 2;
