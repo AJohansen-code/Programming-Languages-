@@ -38,7 +38,18 @@ class Environment:
       return self.parent.get(name, line)
     raise ShiRuntimeError(f"undefined variable '{name}'", line)
 
+  class FunctionValue: 
+    """Runtime representation of a user-defined function and its defining enviroment"""
+
+    def __init__(self, name: str, params: List[str], body: ASTNode, closure: Environment):
+      self.name = name
+      self.params = params
+      self.body = body
+      self.closure = closure
+
   def format_value(val: Any) -> str:
+    if val is None: 
+      return "null"
     if isinstance(val, bool):
       return "true" if val else "false"
     if isinstance(val, list):
@@ -62,8 +73,11 @@ class Environment:
     # -- Program and Statement Nodes --
 
     def _eval_Program(self, node: ASTNode) -> None:
-      for stmt in node.children:
-        self.evaluate(stmt)
+      try:
+         for stmt in node.children:
+             self.evaluate(stmt)
+      except ReturnSignal:
+        raise ShiRuntimeError("'return' used outside of a function", node.line)
 
     def _eval_Let(self, node: ASTNode) -> None:
       value = self.evaluate(node.children[0])
@@ -77,7 +91,7 @@ class Environment:
 
     def _eval_Print(self, node: ASTNode) -> None:
       value = self.evaluate(node.children[0])
-      print(Environment.format_value(value))
+      print(format_value(value))
 
     def _eval_ExprStmt(self, node: ASTNode) -> Any:
       return self.evaluate(node.children[0])
@@ -86,25 +100,66 @@ class Environment:
       for stmt in node.children:
         self.evaluate(stmt)
 
+    # ---Control Flow---
+    
+    def _eval_If(self, node: ASTNode) -> None:
+      condition = self.evaluate(node.children[0])
+      if not isinstance(condition, bool):
+         raise ShiRuntimeError("condition in 'if' must evaluate to a boolean", node.line)
+      if condition:
+        self.evaluate(node.children[1])
+      elif len(node.children) > 2:
+        self.evaluate(node.children[2])
+
+     def _eval_While(self, node: ASTNode) -> None:
+       while True:
+         condition = self.evaluate(node.children[0])
+         if not isinstance(condition, bool):
+           raise ShiRuntimeError("condition in 'while' must evaluate to a boolean", node.line)
+           if not condition:
+             break
+             self.evaluate(node.children[1])
+    
+    # ---Function and Calls---
     def _eval_FunDecl(self, node: ASTNode) -> None:
       assert node.value is not None
-      self.env.define(node.value, node)
+      params_node = node.children[0]
+      body_node = node.children[1]
+      param_names = [p.value for p in params_node.children if p.value is not None]
+      fn_val = FunctionValue(node.value, param_names, body_node, self.env)
+      self.env.define(node.value, fn_val)
       # Store the function declaration node itself in the environment for later invocation
-
-    # -- Deferred Constructs --
-
-    def _eval_If(self, node: ASTNode) -> None:
-      raise ShiRuntimeError("'if' is not evaluated until Lab 4", node.line)
-
-    def _eval_Call(self, node: ASTNode) -> None:
-      raise ShiRuntimeError("'function call' is not evaluated until Lab 4", node.line)
-
-    def _eval_While(self, node: ASTNode) -> None:
-      raise ShiRuntimeError("'while' is not evaluated until Lab 4", node.line)
-
+  
     def _eval_Return(self, node: ASTNode) -> None:
-      raise ShiRuntimeError("'return' is not evaluated until Lab 4", node.line)
+      value = self.evaluate(node.children[0]) if node.children else None
+      raise ReturnSignal(value)
 
+    def _eval_Call(self, node: ASTNode) -> Any:
+      callee = self.evaluate(node.children[0])
+      if not isinstance(callee, FunctionValue):
+        raise ShiRuntimeError(f"cannot call non-function value '{format_value(callee)}'", node.line)
+
+      args = [self.evaluate(arg_node) for arg_node in node.children[1:]]
+      if len(args) != len(callee.params):
+        noun = "argument" if len(callee.params) == 1 else "arguments"
+        raise ShiRuntimeError(f"function '{callee.name}' expected {len(callee.params)} {noun}, got {len(args)}'", node.line)
+
+      call_env = Enviorment(parent=callee.closure)
+      for param_name, arg_val in zip(callee.params, args):
+        call_env.define(param_name, arg_val)
+         
+      previous_env = self.env
+      self.env = call_env
+      try:
+        self.evaluate(callee.body)
+      except ReturnSignal as ret:
+          return ret.value
+      except RecursionError:
+          raise ShiRuntimeError(f"maximum recursion depth exceeded in '{callee.name}'", node.line)
+      finally:
+        self.env = previous_env
+
+      return None
     # -- Expression Nodes --
 
     def _eval_Int(self, node: ASTNode) -> int:
@@ -155,7 +210,7 @@ class Environment:
       operand = self.evaluate(node.children[0])
       op = node.value
       if op == "-":
-        if not Environment.is_number(operand):
+        if not is_number(operand):
           raise ShiRuntimeError("unary '-' requires a numeric operand", node.line)
         return -operand
       if op == "!":
@@ -237,15 +292,6 @@ class Environment:
         return left != right
 
       raise ShiRuntimeError(f"unknown binary operator '{op}'", node.line)
-
-
-class Evaluator(Environment.Evaluator):
-  def evaluate(self, node: ASTNode) -> Any:
-    method_name = f"_eval_{node.kind}"
-    method = getattr(self, method_name, None)
-    if method is None:
-      raise ShiRuntimeError(f"unsupported AST node kind: {node.kind}", node.line)
-    return method(node)
 
 
 if __name__ == "__main__":
