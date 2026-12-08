@@ -1,4 +1,4 @@
-# Lab 4 - ShiCode Parser
+# Lab 4 - ShiCode Interpreter
 
 ## Language name and summary
 The name of the language is ShiCode, the reason for the name is an homage to a well used username used throughout days being online (i.e. ShyBot), I wanted the language to have a bit of a personal touch. ShiCode is a dynamic, expression oriented language with a familiar C-style syntax, first class functions, and curly brace scoping with semicolons. It skips the Python style whitespace sensitivity to keep the token simple and parsing straightforward.  In addition, the operators and the signed numbers are separate at the lexer level to avoid any expression ambiguity. 
@@ -6,7 +6,7 @@ The name of the language is ShiCode, the reason for the name is an homage to a w
 ## EBNF (or link to GRAMMAR.md)
 (https://github.com/AJohansen-code/Programming-Languages-/blob/main/Lab-2/GRAMMAR)
 
-## Changes since Lab 1
+## Changes since Lab 3
 * *Adding syntactic grammar rules:* Added more to the 'GRAMMAR' by including program, statements, and expressions. The full updated list will be inside the Lab 2 GRAMMAR file.  
 * *No token changes:* All the tokens and lexical rules from Lab 1 'lexer.py' didn't need any changes.
 * *aligned integer literal to the rules in EBNF:* Tightened `integer_literal` in the EBNF to `"0" | ( non_zero_digit , { digit } )` to match the lexer's rejection of leading zeros (e.g., `007`).
