@@ -12,20 +12,43 @@ import (
 const (
 	startURL = "https://quotes.toscrape.com/"
 	maxDepth = 3
+	maxConcurrency = 15 // prevents the socket from exhusting whil it allows for a high overlap
 )
  
 var hrefRe = regexp.MustCompile(`(?i)href\s*=\s*"([^"]+)"`)
+
+type Crawler struct {
+	mu 		     sync.Mutex
+	visted       map[string]struct{}
+	bestDepth    map[string]int
+	wg           sync.WaitGroup
+	sem          chan struct{}
+	client       *http.Client
+}
+
+func NewCrawler() *Crawler {
+		return &Crawler{
+			visited :   make(map[string]struct{}),
+			bestDepth : make(map[string]int),
+			sem:        make(chan struct{}, maxConcurrency),
+			client:     &http.Client{Timeout: 10 * time.Second},
+		}
+}
  
 func main() {
 	start := time.Now()
-	visited := make(map[string]struct{})
-	bestDepth := make(map[string]int)
-	crawl(startURL, 0, visited, bestDepth)
-	fmt.Printf("pages: %d\n", len(visited))
+	c := NewCrawler()
+	
+	c.wg.Add(1)
+	go c.crawl(startURL, 0)
+	c.wg.Wait
+	
+	fmt.Printf("pages: %d\n", len(c.visited))
 	fmt.Printf("elapsed: %v\n", time.Since(start))
 }
  
-func crawl(raw string, depth int, visited map[string]struct{}, bestDepth map[string]int) {
+func (c *Crawler) crawl(raw string, depth int) {
+	defer c.wg.Done()
 	if depth > maxDepth {
 		return
 	}
@@ -35,15 +58,20 @@ func crawl(raw string, depth int, visited map[string]struct{}, bestDepth map[str
 	}
 	u.Fragment = ""
 	key := u.String()
+
+	//important section: this makes sure to check and update the map
+	c.mu.Lock()
 	if previousDepth, ok := bestDepth[key]; ok && previousDepth <= depth {
 		return
 	}
-	visited[key] = struct{}{}
-	bestDepth[key] = depth
+	c.visited[key] = struct{}{}
+	c.bestDepth[key] = depth
+	c.mu.Unlock()
  
 	fmt.Printf("depth %d  %s\n", depth, key)
- 
+ 	c.sem <- struct{}{}
 	body, err := fetch(key)
+	<-c.sem //this is immediatly realse the slot after the fetch is completed 
 	if err != nil {
 		fmt.Printf("  error: %v\n", err)
 		return
@@ -53,12 +81,13 @@ func crawl(raw string, depth int, visited map[string]struct{}, bestDepth map[str
 		return
 	}
 	for _, link := range linksOn(key, body) {
-		crawl(link, depth+1, visited, bestDepth)
+		c.wgAdd(1)
+		go c.crawl(link, depth+1)
 	}
 }
  
-func fetch(raw string) (string, error) {
-	resp, err := http.Get(raw)
+func (c *Crawler) fetch(raw string) (string, error) {
+	resp, err := c.client.Get(raw)
 	if err != nil {
 		return "", err
 	}
