@@ -1,0 +1,6 @@
+let a = 999;
+let b = 888;
+fun subtract(a, b) {
+    return a - b;
+}
+print subtract(10, 3);

@@ -1,0 +1,8 @@
+fun make_adder(base) {
+    fun add(n) {
+        return base + n;
+    }
+    return add;
+}
+let add5 = make_adder(5);
+print add5(12);

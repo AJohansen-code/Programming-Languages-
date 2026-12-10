@@ -1,0 +1,6 @@
+let n = 2;
+if (n > 5) {
+    print 100;
+} else {
+    print 200;
+}

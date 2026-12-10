@@ -1,0 +1,18 @@
+// Week 14 Demo: Collatz step counter combining functions, while, if/else, and bindings
+fun collatz_steps(n) {
+    let steps = 0;
+    while (n != 1) {
+        if (n % 2 == 0) {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    return steps;
+}
+
+print "Steps for 6:";
+print collatz_steps(6);
+print "Steps for 7:";
+print collatz_steps(7);

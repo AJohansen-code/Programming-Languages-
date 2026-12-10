@@ -1,0 +1,8 @@
+let x = 50;
+fun shadow_test(x) {
+    let local_only = x + 5;
+    print local_only;
+    x = 999;
+}
+shadow_test(10);
+print x;

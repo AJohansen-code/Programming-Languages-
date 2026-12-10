@@ -1,0 +1,8 @@
+fun double(x) {
+    return x * 2;
+}
+fun add_doubles(a, b) {
+    return double(a) + double(b);
+}
+print double(4);
+print add_doubles(3, 5);
