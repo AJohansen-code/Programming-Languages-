@@ -1,0 +1,17 @@
+// Week 14 Demo 2: Array processing, loops, conditionals, and functions
+fun count_passing(scores, cutoff) {
+    let i = 0;
+    let passed = 0;
+    while (i < 5) {
+        if (scores[i] >= cutoff) {
+            passed = passed + 1;
+        }
+        i = i + 1;
+    }
+    return passed;
+}
+
+let exam_scores = [72, 95, 61, 88, 100];
+let total_passed = count_passing(exam_scores, 75);
+print "Students scoring >= 75:";
+print total_passed;

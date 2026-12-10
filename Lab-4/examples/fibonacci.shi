@@ -1,0 +1,25 @@
+// Week 14 Demo 1: Recursive & Iterative Fibonacci in ShiCode
+fun fib_recursive(n) {
+    if (n <= 1) {
+        return n;
+    }
+    return fib_recursive(n - 1) + fib_recursive(n - 2);
+}
+
+fun fib_iterative(n) {
+    let a = 0;
+    let b = 1;
+    let i = 0;
+    while (i < n) {
+        let next = a + b;
+        a = b;
+        b = next;
+        i = i + 1;
+    }
+    return a;
+}
+
+print "Recursive fib(7):";
+print fib_recursive(7);
+print "Iterative fib(10):";
+print fib_iterative(10);
