@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sync"
 	"time"
 )
  
@@ -19,7 +20,7 @@ var hrefRe = regexp.MustCompile(`(?i)href\s*=\s*"([^"]+)"`)
 
 type Crawler struct {
 	mu 		     sync.Mutex
-	visted       map[string]struct{}
+	visited       map[string]struct{}
 	bestDepth    map[string]int
 	wg           sync.WaitGroup
 	sem          chan struct{}
@@ -41,7 +42,7 @@ func main() {
 	
 	c.wg.Add(1)
 	go c.crawl(startURL, 0)
-	c.wg.Wait
+	c.wg.Wait()
 	
 	fmt.Printf("pages: %d\n", len(c.visited))
 	fmt.Printf("elapsed: %v\n", time.Since(start))
@@ -61,7 +62,8 @@ func (c *Crawler) crawl(raw string, depth int) {
 
 	//important section: this makes sure to check and update the map
 	c.mu.Lock()
-	if previousDepth, ok := bestDepth[key]; ok && previousDepth <= depth {
+	if previousDepth, ok := c.bestDepth[key]; ok && previousDepth <= depth {
+		c.mu.Unlock() // <-- MUST be here before returning!
 		return
 	}
 	c.visited[key] = struct{}{}
@@ -70,7 +72,7 @@ func (c *Crawler) crawl(raw string, depth int) {
  
 	fmt.Printf("depth %d  %s\n", depth, key)
  	c.sem <- struct{}{}
-	body, err := fetch(key)
+	body, err := c.fetch(key)
 	<-c.sem //this is immediatly realse the slot after the fetch is completed 
 	if err != nil {
 		fmt.Printf("  error: %v\n", err)
@@ -81,7 +83,7 @@ func (c *Crawler) crawl(raw string, depth int) {
 		return
 	}
 	for _, link := range linksOn(key, body) {
-		c.wgAdd(1)
+		c.wg.Add(1)
 		go c.crawl(link, depth+1)
 	}
 }
