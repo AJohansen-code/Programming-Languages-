@@ -4,10 +4,10 @@
 go run main.go
  
 ## Timing
-- Sequential elapsed: …
-- Concurrent elapsed: …
-- Page count (sequential): …
-- Page count (concurrent): …
+- Sequential elapsed: 22.1017828s
+- Concurrent elapsed: 1.1818059s
+- Page count (sequential): 181
+- Page count (concurrent): 181
  
 ## Reflection
 1. What surprised you about Go?
@@ -26,4 +26,4 @@ go run main.go
      3. *Request throttling:* Limited using a buffered channel semaphore (`sem`) so the crawler doesn't overload open sockets.
  
 ## AI / assistance
-I used the chat function in VSC and Gemini. The chat function help fixing spelling error and also caught me using wrong syntax, making sure I was able to run the code with no issues. Also I made sure to run my code in Gemini to be sure it didn't have any issues, helping me understand Go a bit more like the structure in the `sync.WaitGroup` and `sync.Mutex` 
+I used the chat function in VSC and Gemini. The chat function help fixing spelling error and also caught me using wrong syntax, making sure I was able to run the code with no issues. Also I made sure to run my code in Gemini to be sure it didn't have any issues, helping me understand Go a bit more like the structure in the `sync.WaitGroup` and `sync.Mutex`. After doing my last test runs it caught a bug in the `c.mu.Lock()` this was causing the output to be stuck after depth 1 and after its suggested fix was able to kick it back to normal with no issues.  
